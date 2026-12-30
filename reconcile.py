@@ -49,3 +49,46 @@ for portfolio, expected_total in expected.items():
 assert grand_total == 3067500, f"Grand total: expected 3067500, got {grand_total}"
 
 print("Reconciled: pandas matches expected.md")
+
+import duckdb
+
+# TODO: write a SQL query that:
+#   - LEFT JOINs exposures to policies on policy_id
+#   - groups by portfolio
+#   - sums amount_cents AS total_cents
+# Run it with duckdb.sql("...") and turn the result into a DataFrame with .df()
+
+sql_totals = duckdb.sql("""
+    SELECT
+        p.portfolio,
+        SUM(e.amount_cents) AS total_cents
+    FROM exposures AS e
+    LEFT JOIN policies AS p
+        ON e.policy_id = p.policy_id
+    GROUP BY p.portfolio
+""").df()
+
+#sql_totals = None   # replace None with your duckdb.sql(...).df()
+
+print("DuckDB totals:")
+print(sql_totals)
+
+# TODO: for each portfolio in expected, find its total in sql_totals and assert
+#       it equals the expected value.
+#   Hint: sql_totals.set_index("portfolio")["total_cents"] gives you a lookup
+#         you can use like portfolio_totals above.
+
+totals_by_portfolio = sql_totals.set_index("portfolio")["total_cents"]
+
+for portfolio, expected_total in expected.items():
+    assert portfolio in totals_by_portfolio.index, (
+        f"Missing portfolio in DuckDB results: {portfolio!r}"
+    )
+
+    actual_total = totals_by_portfolio.loc[portfolio]
+    assert actual_total == expected_total, (
+        f"{portfolio!r}: expected {expected_total} cents, "
+        f"got {actual_total} cents"
+    )
+
+print("Reconciled: DuckDB matches expected.md")
